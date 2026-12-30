@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My Bookings (REQ-007 / REQ-010)</h1>
+<table>
+<tr><th>Service</th><th>Start</th><th>End</th><th>Status</th><th>Actions</th></tr>
+{% for a in history %}
+<tr>
+  <td>{{ service_names.get(a.service_id, "service #" ~ a.service_id) }}</td>
+  <td>{{ a.start_time.strftime("%Y-%m-%d %H:%M") }}</td>
+  <td>{{ a.end_time.strftime("%H:%M") }}</td>
+  <td class="status {{ a.status }}">{{ a.status }}</td>
+  <td>
+    {% if a.status in ("PENDING", "CONFIRMED") %}
+    <form method="post" action="/customer/appointments/{{ a.id }}/cancel" class="inline"
+          onsubmit="return confirm('Cancel this appointment?');">
+      <button type="submit" class="danger">Cancel</button>
+    </form>
+    <form method="post" action="/customer/appointments/{{ a.id }}/reschedule" class="inline">
+      <input type="datetime-local" name="start_time" required>
+      <button type="submit" class="secondary">Reschedule</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="5">No bookings yet. <a href="/">Browse services</a> to book one.</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

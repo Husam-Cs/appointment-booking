@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>My Dashboard</h1>
+
+<h2>My Services (REQ-012)</h2>
+<table>
+<tr><th>Name</th><th>Duration</th><th>Description</th><th></th></tr>
+{% for s in services %}
+<tr>
+  <td>{{ s.name }}</td><td>{{ s.duration_minutes }} min</td><td>{{ s.description or "" }}</td>
+  <td>
+    <form method="post" action="/provider/services/{{ s.id }}/deactivate" class="inline"
+          onsubmit="return confirm('Deactivate this service?');">
+      <button type="submit" class="danger">Deactivate</button>
+    </form>
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="4">No services yet.</td></tr>
+{% endfor %}
+</table>
+<form method="post" action="/provider/services" class="card">
+  <label>Name <input name="name" required></label>
+  <label>Duration (minutes) <input name="duration_minutes" type="number" min="1" required></label>
+  <label>Description <input name="description"></label>
+  <button type="submit">Add service</button>
+</form>
+
+<h2>Working Hours (REQ-013)</h2>
+<table>
+<tr><th>Day</th><th>Start</th><th>End</th></tr>
+{% for p in working_periods %}
+<tr><td>{{ day_names[p.day_of_week] }}</td><td>{{ p.start_time }}</td><td>{{ p.end_time }}</td></tr>
+{% else %}
+<tr><td colspan="3">None defined yet.</td></tr>
+{% endfor %}
+</table>
+<form method="post" action="/provider/working-hours" class="card">
+  <label>Day
+    <select name="day_of_week">
+      {% for i, name in day_names_enum %}<option value="{{ i }}">{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Start <input type="time" name="start_time" required></label>
+  <label>End <input type="time" name="end_time" required></label>
+  <button type="submit">Add working hours</button>
+</form>
+
+<h2>Availability Exceptions (REQ-014)</h2>
+<table>
+<tr><th>Date</th><th>Start</th><th>End</th><th>Kind</th></tr>
+{% for e in exceptions %}
+<tr><td>{{ e.date }}</td><td>{{ e.start_time }}</td><td>{{ e.end_time }}</td><td>{{ e.kind }}</td></tr>
+{% else %}
+<tr><td colspan="4">None defined yet.</td></tr>
+{% endfor %}
+</table>
+<form method="post" action="/provider/exceptions" class="card">
+  <label>Date <input type="date" name="date" required></label>
+  <label>Start <input type="time" name="start_time" required></label>
+  <label>End <input type="time" name="end_time" required></label>
+  <label>Kind
+    <select name="kind">
+      <option value="BLOCKED">Blocked (time off)</option>
+      <option value="ADDED">Added (extra availability)</option>
+    </select>
+  </label>
+  <button type="submit">Add exception</button>
+</form>
+
+<h2>Upcoming Appointments (REQ-015 / REQ-016)</h2>
+<table>
+<tr><th>Customer</th><th>Service</th><th>Start</th><th>Status</th><th>Update status</th></tr>
+{% for a in upcoming %}
+<tr>
+  <td>{{ a.customer_id }}</td>
+  <td>{{ service_names.get(a.service_id, "#" ~ a.service_id) }}</td>
+  <td>{{ a.start_time.strftime("%Y-%m-%d %H:%M") }}</td>
+  <td class="status {{ a.status }}">{{ a.status }}</td>
+  <td>
+    {% if allowed_transitions.get(a.id) %}
+    <form method="post" action="/provider/appointments/{{ a.id }}/status" class="inline">
+      <select name="status">
+        {% for t in allowed_transitions[a.id] %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+      </select>
+      <button type="submit">Update</button>
+    </form>
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="5">No upcoming appointments.</td></tr>
+{% endfor %}
+</table>
+{% endblock %}

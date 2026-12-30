@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SE430 Appointment Booking</title>
+<style>
+  body { font-family: -apple-system, Arial, sans-serif; max-width: 860px; margin: 0 auto; padding: 1.5rem; color: #1a1a1a; }
+  nav { display: flex; gap: 1rem; border-bottom: 1px solid #ddd; padding-bottom: .75rem; margin-bottom: 1.5rem; align-items: center; }
+  nav a { text-decoration: none; color: #2a5db0; font-weight: 600; }
+  nav .spacer { flex: 1; }
+  h1, h2 { margin-top: 1.5rem; }
+  table { border-collapse: collapse; width: 100%; margin: .75rem 0; }
+  th, td { border: 1px solid #ddd; padding: .4rem .6rem; text-align: left; font-size: .92rem; }
+  th { background: #f5f5f5; }
+  form.inline { display: inline; }
+  label { display: block; margin-top: .5rem; font-size: .85rem; color: #444; }
+  input, select { padding: .35rem; margin-top: .15rem; width: 100%; max-width: 280px; }
+  button { margin-top: .75rem; padding: .4rem .9rem; background: #2a5db0; color: #fff; border: none; border-radius: 4px; cursor: pointer; }
+  button.danger { background: #b02a2a; }
+  button.secondary { background: #777; }
+  .card { border: 1px solid #ddd; border-radius: 6px; padding: 1rem; margin: .75rem 0; }
+  .alert { padding: .6rem .9rem; border-radius: 4px; margin-bottom: 1rem; }
+  .alert.error { background: #fdecea; color: #b02a2a; border: 1px solid #f5c2c0; }
+  .alert.ok { background: #eaf7ec; color: #1e7b34; border: 1px solid #c3e6c9; }
+  .status { font-weight: 600; }
+  .status.PENDING { color: #a16207; }
+  .status.CONFIRMED { color: #1e7b34; }
+  .status.CANCELLED { color: #b02a2a; }
+  .status.COMPLETED { color: #2a5db0; }
+  .status.NO_SHOW { color: #777; }
+</style>
+</head>
+<body>
+<nav>
+  <a href="/">Services</a>
+  {% if current_user %}
+    {% if current_user.role == "CUSTOMER" %}<a href="/customer/dashboard">My Bookings</a>{% endif %}
+    {% if current_user.role == "PROVIDER" %}<a href="/provider/dashboard">My Dashboard</a>{% endif %}
+    {% if current_user.role == "ADMIN" %}<a href="/admin/dashboard">Admin</a>{% endif %}
+    <span class="spacer"></span>
+    <span>{{ current_user.name }} ({{ current_user.role }})</span>
+    <a href="/logout">Logout</a>
+  {% else %}
+    <span class="spacer"></span>
+    <a href="/register">Register</a>
+    <a href="/login">Login</a>
+  {% endif %}
+</nav>
+{% set err = request.query_params.get('error') %}
+{% set ok = request.query_params.get('msg') %}
+{% if err %}<div class="alert error">{{ err }}</div>{% endif %}
+{% if ok %}<div class="alert ok">{{ ok }}</div>{% endif %}
+{% block content %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ provider.name }} (REQ-004)</h1>
+<p>{{ provider.bio or "" }}</p>
+
+<h2>Working Hours (REQ-013)</h2>
+<table>
+<tr><th>Day</th><th>Start</th><th>End</th></tr>
+{% for p in working_periods %}
+<tr><td>{{ day_names[p.day_of_week] }}</td><td>{{ p.start_time }}</td><td>{{ p.end_time }}</td></tr>
+{% else %}
+<tr><td colspan="3">No working hours defined yet.</td></tr>
+{% endfor %}
+</table>
+
+<h2>Search Available Slots (REQ-005)</h2>
+<form method="get" action="/provider-profile/{{ provider.id }}" class="card">
+  <label>Service
+    <select name="service_id">
+      {% for s in services %}
+      <option value="{{ s.id }}" {% if s.id == selected_service_id %}selected{% endif %}>{{ s.name }} ({{ s.duration_minutes }} min)</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Date <input type="date" name="for_date" value="{{ selected_date or '' }}" required></label>
+  <button type="submit">Search</button>
+</form>
+
+{% if slots is not none %}
+<h3>Available slots on {{ selected_date }} (Asia/Amman)</h3>
+<table>
+<tr><th>Start</th><th>End</th><th></th></tr>
+{% for start, end in slots %}
+<tr>
+  <td>{{ start.strftime("%H:%M") }}</td>
+  <td>{{ end.strftime("%H:%M") }}</td>
+  <td>
+    {% if current_user and current_user.role == "CUSTOMER" %}
+    <form method="post" action="/customer/book" class="inline">
+      <input type="hidden" name="service_id" value="{{ selected_service_id }}">
+      <input type="hidden" name="start_time" value="{{ start.isoformat() }}">
+      <button type="submit">Book</button>
+    </form>
+    {% else %}
+    <a href="/login">login as customer to book</a>
+    {% endif %}
+  </td>
+</tr>
+{% else %}
+<tr><td colspan="3">No slots available for that date.</td></tr>
+{% endfor %}
+</table>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Register (REQ-001 / REQ-011)</h1>
+<form method="post" action="/register" class="card">
+  <label>Name <input name="name" required></label>
+  <label>Email <input name="email" type="email" required></label>
+  <label>Password <input name="password" type="password" required></label>
+  <label>Role
+    <select name="role">
+      <option value="CUSTOMER">Customer</option>
+      <option value="PROVIDER">Provider</option>
+    </select>
+  </label>
+  <label>Bio (providers only, optional) <input name="bio"></label>
+  <button type="submit">Create account</button>
+</form>
+{% endblock %}

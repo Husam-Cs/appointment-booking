@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Active Services (REQ-003)</h1>
+<table>
+<tr><th>Service</th><th>Duration</th><th>Description</th><th>Provider</th></tr>
+{% for s in services %}
+<tr>
+  <td>{{ s.name }}</td>
+  <td>{{ s.duration_minutes }} min</td>
+  <td>{{ s.description or "" }}</td>
+  <td><a href="/provider-profile/{{ s.provider_id }}">view profile &amp; book</a></td>
+</tr>
+{% else %}
+<tr><td colspan="4">No active services yet.</td></tr>
+{% endfor %}
+</table>
+{% endblock %}
