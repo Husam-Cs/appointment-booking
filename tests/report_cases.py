@@ -492,11 +492,20 @@ def _(w): return show(_reschedule(w, at(0, "11:00"), taken=at(0, "11:00"))[0])
 @case("EP-009-3", "Appointment CANCELLED", "move cancelled row", "409")
 def _(w): return show(_reschedule(w, at(0, "11:00"), status="CANCELLED")[0])
 
-@case("BVA-009-1", "New start below 30 min lead (BR-003)", "now + 15 min", "400")
-def _(w): return show(_reschedule(w, soon(minutes=15).isoformat())[0])
+def _lead(**delta):
+    return str(lead_time_service.check_lead_time(NOW + timedelta(**delta), NOW))
 
-@case("BVA-009-2", "Old start inside 2 h (BR-004)", "old = now + 1 h", "409")
-def _(w): return show(_reschedule(w, at(0, "11:00"), old_start=soon(hours=1))[0])
+@case("BVA-009-1", "New start just below 30 min lead (BR-003)", "29 min 59 s", "False")
+def _(w): return _lead(minutes=29, seconds=59)
+
+@case("BVA-009-2", "New start exactly at 30 min lead", "30 min 00 s", "True")
+def _(w): return _lead(minutes=30)
+
+@case("BVA-009-3", "Old start exactly at 2 h deadline (BR-004)", "2 h 00 min", "False")
+def _(w): return _window(hours=2)
+
+@case("BVA-009-4", "Old start just above the deadline", "2 h 01 min", "True")
+def _(w): return _window(hours=2, minutes=1)
 
 @case("ST-009-1", "Row updated in place", "09:00 to 10:00", "200 start=10:00")
 def _(w):
@@ -504,6 +513,9 @@ def _(w):
     w.db.expire_all()
     stored = w.db.query(Appointment).one().start_time.astimezone(slots.AMMAN_TZ)
     return f"{response.status_code} start={stored:%H:%M}"
+
+@case("ST-009-2", "Deadline guard: old start inside 2 h", "old = now + 1 h", "409")
+def _(w): return show(_reschedule(w, at(0, "11:00"), old_start=soon(hours=1))[0])
 
 @case("BR-009-1", "Guard branches together", "past lead / taken / ok", "400, 409, 200")
 def _(w):
