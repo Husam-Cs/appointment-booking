@@ -123,12 +123,6 @@ def build(actual, cov, passed):
                     for cid, cond, inp, exp, _ in CASES if cid.startswith(f"{prefix}-{i:03}-")]
             assert rows, f"REQ-{i:03} has no {prefix} rows"
             body.append(f"<h4>Table {i}-{n}: {title}</h4>" + table(head, rows))
-    body.append("<h2>Appendix: How to run</h2><pre>pip install -r requirements.txt\n"
-                "export DATABASE_URL=postgresql+psycopg2://USER:PASSWORD@localhost/se430_appointment\n"
-                "pytest --cov=app --cov-branch --cov-report=term-missing -v\n"
-                "export DEMO_CUSTOMER_PASSWORD=... DEMO_ADMIN_PASSWORD=...\n"
-                "python seed.py\nuvicorn app.main:app</pre>"
-                "<p>The test suite drops and recreates all tables. Point it at a test database, not at demo data.</p>")
     css = ("body{font:10pt 'DejaVu Sans',sans-serif;color:#111}h1{font-size:18pt}h2{font-size:14pt}h3{font-size:12pt;margin-top:18pt}"
            "h4{font-size:10pt;margin:10pt 0 4pt;break-after:avoid}h2,h3,pre{break-after:avoid;break-inside:avoid}"
            "table{border-collapse:collapse;width:100%;font-size:8pt}td,th{border:1px solid #888;padding:3px 5px;"
