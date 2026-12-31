@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from datetime import datetime
 
 ACTIVE_STATUSES = {"PENDING", "CONFIRMED"}
+DEPARTMENTS = ("Medical", "Dental", "Beauty", "Education", "IT support", "Legal", "Other")
 
 
 @dataclass(frozen=True)
@@ -25,6 +26,11 @@ class AppointmentRecord:
 def list_active_services(services: list[ServiceListing]) -> list[ServiceListing]:
     """REQ-003: a guest/customer only ever browses active services."""
     return [s for s in services if s.is_active]
+
+
+def clean_department(name: str) -> str:
+    """REQ-011: unknown departments are filed under "Other"."""
+    return name if name in DEPARTMENTS else "Other"
 
 
 def is_provider_profile_viewable(provider_is_active: bool) -> bool:

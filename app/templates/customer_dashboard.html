@@ -1,29 +1,33 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% macro booking(a, now) %}
+<div class="row">
+  {{ m.when(a) }}
+  <div class="grow"><h3>{{ service_names.get(a.service_id, "service #" ~ a.service_id) }}</h3><span class="muted">{{ m.times(a) }} with {{ a.provider.name }}</span></div>
+  {{ m.status(a.status) }}
+  {% if a.status in ("PENDING", "CONFIRMED") and a.start_time > now %}
+  {% if (a.start_time - now).total_seconds() > 7200 %}
+  <div class="actions">
+    <a class="button quiet" href="/provider-profile/{{ a.provider_id }}?service_id={{ a.service_id }}&reschedule={{ a.id }}">Reschedule</a>
+    <form method="post" action="/customer/appointments/{{ a.id }}/cancel" data-confirm="Cancel your {{ service_names.get(a.service_id, 'booking') }} on {{ (a.start_time|amman).strftime('%A, %d %B at %H:%M') }}?"><button type="submit" class="danger">Cancel</button></form>
+  </div>
+  {% else %}<span class="muted">Too close to change</span>{% endif %}
+  {% endif %}
+</div>
+{% endmacro %}
 {% block content %}
-<h1>My Bookings (REQ-007 / REQ-010)</h1>
-<table>
-<tr><th>Service</th><th>Start</th><th>End</th><th>Status</th><th>Actions</th></tr>
-{% for a in history %}
-<tr>
-  <td>{{ service_names.get(a.service_id, "service #" ~ a.service_id) }}</td>
-  <td>{{ a.start_time.strftime("%Y-%m-%d %H:%M") }}</td>
-  <td>{{ a.end_time.strftime("%H:%M") }}</td>
-  <td class="status {{ a.status }}">{{ a.status }}</td>
-  <td>
-    {% if a.status in ("PENDING", "CONFIRMED") %}
-    <form method="post" action="/customer/appointments/{{ a.id }}/cancel" class="inline"
-          onsubmit="return confirm('Cancel this appointment?');">
-      <button type="submit" class="danger">Cancel</button>
-    </form>
-    <form method="post" action="/customer/appointments/{{ a.id }}/reschedule" class="inline">
-      <input type="datetime-local" name="start_time" required>
-      <button type="submit" class="secondary">Reschedule</button>
-    </form>
-    {% endif %}
-  </td>
-</tr>
-{% else %}
-<tr><td colspan="5">No bookings yet. <a href="/">Browse services</a> to book one.</td></tr>
-{% endfor %}
-</table>
+{% set ns = namespace(next=[], past=[]) %}
+{% for a in history %}{% if a.status in ("PENDING", "CONFIRMED") and a.start_time > now %}{% set ns.next = [a] + ns.next %}{% else %}{% set ns.past = ns.past + [a] %}{% endif %}{% endfor %}
+<h1>My bookings <span class="req">REQ-007, REQ-010</span></h1>
+<p class="lead">You can reschedule or cancel a booking while it is more than 2 hours away.</p>
+<section class="sheet">
+  <h2>Upcoming</h2>
+  {% for a in ns.next %}{{ booking(a, now) }}{% else %}<p class="empty">No bookings yet. <a href="/">Find a provider</a> to book one.</p>{% endfor %}
+</section>
+{% if ns.past %}
+<section class="sheet">
+  <h2>Past and cancelled</h2>
+  {% for a in ns.past %}{{ booking(a, now) }}{% endfor %}
+</section>
+{% endif %}
 {% endblock %}

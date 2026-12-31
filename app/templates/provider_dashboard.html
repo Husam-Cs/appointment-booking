@@ -1,95 +1,95 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
-<h1>My Dashboard</h1>
+{% set waiting = upcoming|selectattr("status", "equalto", "PENDING")|list|length %}
+<div class="id big">{{ m.avatar(current_user.name, current_user.department) }}
+  <div><h1>My schedule</h1><p>{% if waiting %}{{ waiting }} booking{{ "s" if waiting > 1 }} waiting for you to confirm{% else %}Nothing is waiting for you{% endif %}</p></div></div>
 
-<h2>My Services (REQ-012)</h2>
-<table>
-<tr><th>Name</th><th>Duration</th><th>Description</th><th></th></tr>
-{% for s in services %}
-<tr>
-  <td>{{ s.name }}</td><td>{{ s.duration_minutes }} min</td><td>{{ s.description or "" }}</td>
-  <td>
-    <form method="post" action="/provider/services/{{ s.id }}/deactivate" class="inline"
-          onsubmit="return confirm('Deactivate this service?');">
-      <button type="submit" class="danger">Deactivate</button>
-    </form>
-  </td>
-</tr>
-{% else %}
-<tr><td colspan="4">No services yet.</td></tr>
-{% endfor %}
-</table>
-<form method="post" action="/provider/services" class="card">
-  <label>Name <input name="name" required></label>
-  <label>Duration (minutes) <input name="duration_minutes" type="number" min="1" required></label>
-  <label>Description <input name="description"></label>
-  <button type="submit">Add service</button>
-</form>
+<div class="desk">
+<nav class="side" aria-label="Schedule sections">
+  <a href="#appointments">Appointments</a><a href="#services">Services</a><a href="#hours">Weekly hours</a><a href="#exceptions">Days off</a><a href="#profile">My profile</a>
+</nav>
+<div>
+<section class="sheet" id="appointments">
+  <h2>Upcoming appointments <span class="req">REQ-015, REQ-016</span></h2>
+  {% for a in upcoming %}
+  <div class="row">
+    {{ m.when(a) }}
+    <div class="grow"><h3>{{ a.customer.name }}</h3><span class="muted">{{ service_names.get(a.service_id, "#" ~ a.service_id) }}, {{ m.times(a) }}</span></div>
+    {{ m.status(a.status) }}
+    <div class="actions">
+    {% for value, text in [("CONFIRMED", "Confirm"), ("COMPLETED", "Mark completed"), ("NO_SHOW", "No-show"), ("CANCELLED", "Cancel")] if value in allowed_transitions.get(a.id, []) %}
+      <form method="post" action="/provider/appointments/{{ a.id }}/status" {% if value != "CONFIRMED" %}data-confirm="{{ text }}: {{ a.customer.name }}, {{ m.times(a) }}? This cannot be undone."{% endif %}>
+        <input type="hidden" name="status" value="{{ value }}"><button type="submit" class="{{ {'CONFIRMED': '', 'CANCELLED': 'danger'}.get(value, 'quiet') }}">{{ text }}</button></form>
+    {% endfor %}
+    </div>
+  </div>
+  {% else %}<p class="empty">No upcoming appointments. New bookings appear here.</p>{% endfor %}
+</section>
 
-<h2>Working Hours (REQ-013)</h2>
-<table>
-<tr><th>Day</th><th>Start</th><th>End</th></tr>
-{% for p in working_periods %}
-<tr><td>{{ day_names[p.day_of_week] }}</td><td>{{ p.start_time }}</td><td>{{ p.end_time }}</td></tr>
-{% else %}
-<tr><td colspan="3">None defined yet.</td></tr>
-{% endfor %}
-</table>
-<form method="post" action="/provider/working-hours" class="card">
-  <label>Day
-    <select name="day_of_week">
-      {% for i, name in day_names_enum %}<option value="{{ i }}">{{ name }}</option>{% endfor %}
-    </select>
-  </label>
-  <label>Start <input type="time" name="start_time" required></label>
-  <label>End <input type="time" name="end_time" required></label>
-  <button type="submit">Add working hours</button>
-</form>
+<section class="sheet" id="services">
+  <h2>Services <span class="req">REQ-012</span></h2>
+  {% for s in services %}
+  <div class="row">
+    <div class="grow"><h3>{{ s.name }}</h3><span class="muted">{{ s.duration_minutes }} min{% if s.description %}, {{ s.description }}{% endif %}</span></div>
+    {% if s.is_active %}
+    <form method="post" action="/provider/services/{{ s.id }}/deactivate" class="actions" data-confirm="Stop offering {{ s.name }}?"><button type="submit" class="danger">Deactivate</button></form>
+    {% else %}<span class="status off">Inactive</span>{% endif %}
+  </div>
+  {% else %}<p class="empty">No services yet. Add your first one here.</p>{% endfor %}
+  <form method="post" action="/provider/services" class="fields add">
+    <label>Service name <input name="name" required></label>
+    <label>Minutes <input name="duration_minutes" type="number" min="1" required></label>
+    <label>Description <span class="hint">(optional)</span> <input name="description"></label>
+    <button type="submit">Add service</button>
+  </form>
+</section>
 
-<h2>Availability Exceptions (REQ-014)</h2>
-<table>
-<tr><th>Date</th><th>Start</th><th>End</th><th>Kind</th></tr>
-{% for e in exceptions %}
-<tr><td>{{ e.date }}</td><td>{{ e.start_time }}</td><td>{{ e.end_time }}</td><td>{{ e.kind }}</td></tr>
-{% else %}
-<tr><td colspan="4">None defined yet.</td></tr>
-{% endfor %}
-</table>
-<form method="post" action="/provider/exceptions" class="card">
-  <label>Date <input type="date" name="date" required></label>
-  <label>Start <input type="time" name="start_time" required></label>
-  <label>End <input type="time" name="end_time" required></label>
-  <label>Kind
-    <select name="kind">
-      <option value="BLOCKED">Blocked (time off)</option>
-      <option value="ADDED">Added (extra availability)</option>
-    </select>
-  </label>
-  <button type="submit">Add exception</button>
-</form>
+<section class="sheet" id="hours">
+  <h2>Weekly hours <span class="req">REQ-013</span></h2>
+  <div class="week">
+  {% for i, day in day_names_enum %}
+    {% set periods = working_periods|selectattr("day_of_week", "equalto", i)|sort(attribute="start_time")|list %}
+    <div><strong>{{ day }}</strong><span class="hours">
+      {% for p in periods %}
+      <form method="post" action="/provider/working-hours/{{ p.id }}/delete" class="period" data-confirm="Remove {{ day }} {{ p.start_time.strftime('%H:%M') }} to {{ p.end_time.strftime('%H:%M') }}? Bookings already made stay.">
+        <time datetime="{{ p.start_time }}">{{ p.start_time.strftime("%H:%M") }}</time> to <time datetime="{{ p.end_time }}">{{ p.end_time.strftime("%H:%M") }}</time>
+        <button type="submit" aria-label="Remove these hours">&times;</button></form>
+      {% else %}<span class="muted">Closed</span>{% endfor %}
+    </span></div>
+  {% endfor %}
+  </div>
+  <form method="post" action="/provider/working-hours" class="fields add">
+    <label>Day <select name="day_of_week">{% for i, name in day_names_enum %}<option value="{{ i }}">{{ name }}</option>{% endfor %}</select></label>
+    <label>From <input type="time" name="start_time" required></label>
+    <label>To <input type="time" name="end_time" required></label>
+    <button type="submit">Add hours</button>
+  </form>
+</section>
 
-<h2>Upcoming Appointments (REQ-015 / REQ-016)</h2>
-<table>
-<tr><th>Customer</th><th>Service</th><th>Start</th><th>Status</th><th>Update status</th></tr>
-{% for a in upcoming %}
-<tr>
-  <td>{{ a.customer_id }}</td>
-  <td>{{ service_names.get(a.service_id, "#" ~ a.service_id) }}</td>
-  <td>{{ a.start_time.strftime("%Y-%m-%d %H:%M") }}</td>
-  <td class="status {{ a.status }}">{{ a.status }}</td>
-  <td>
-    {% if allowed_transitions.get(a.id) %}
-    <form method="post" action="/provider/appointments/{{ a.id }}/status" class="inline">
-      <select name="status">
-        {% for t in allowed_transitions[a.id] %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
-      </select>
-      <button type="submit">Update</button>
-    </form>
-    {% endif %}
-  </td>
-</tr>
-{% else %}
-<tr><td colspan="5">No upcoming appointments.</td></tr>
-{% endfor %}
-</table>
+<section class="sheet" id="exceptions">
+  <h2>Days off and extra hours <span class="req">REQ-014</span></h2>
+  <p class="muted">Changes one date only. Your weekly hours stay the same.</p>
+  {% for e in exceptions %}
+  <div class="row"><h3 class="grow">{{ e.date.strftime("%A, %d %B %Y") }}</h3><span>{{ e.start_time.strftime("%H:%M") }} to {{ e.end_time.strftime("%H:%M") }}</span>
+    <span class="status {{ 'off' if e.kind == 'BLOCKED' else 'on' }}">{{ "Time off" if e.kind == "BLOCKED" else "Extra hours" }}</span></div>
+  {% endfor %}
+  <form method="post" action="/provider/exceptions" class="fields add">
+    <label>Type <select name="kind"><option value="BLOCKED">Time off</option><option value="ADDED">Extra hours</option></select></label>
+    <label>Date <input type="date" name="date" required></label>
+    <label>From <input type="time" name="start_time" required></label>
+    <label>To <input type="time" name="end_time" required></label>
+    <button type="submit">Save</button>
+  </form>
+</section>
+
+<section class="sheet" id="profile">
+  <h2>My profile <span class="req">REQ-011</span></h2>
+  <form method="post" action="/provider/profile" class="fields">
+    <label>Department <select name="department">{% for d in departments %}<option {% if d == current_user.department %}selected{% endif %}>{{ d }}</option>{% endfor %}</select></label>
+    <label>About you <input name="bio" value="{{ current_user.bio or '' }}"></label>
+    <button type="submit">Save profile</button>
+  </form>
+</section>
+</div></div>
 {% endblock %}

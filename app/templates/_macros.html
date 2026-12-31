@@ -1,0 +1,27 @@
+{% macro slug(name) %}d-{{ name|lower|replace(" ", "-") }}{% endmacro %}
+
+{% macro avatar(name, department="Other") %}
+{%- set words = name|replace("Dr. ", "")|replace("Dr ", "") -%}
+<span class="avatar {{ slug(department) }}" aria-hidden="true">{{ words.split()[:2]|map("first")|join|upper }}</span>
+{% endmacro %}
+
+{% macro icon(department) %}
+<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+{%- if department == "Medical" %}<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>
+{%- elif department == "Dental" %}<path d="M12 6c-2-2-7-2.500-7 2.500 0 3 1.500 4 2 8 .3 2.500 1 4 2 4 1.500 0 1-5 3-5s1.500 5 3 5c1 0 1.700-1.500 2-4 .5-4 2-5 2-8C19 3.500 14 4 12 6z"/>
+{%- elif department == "Beauty" %}<circle cx="6" cy="6" r="2.500"/><circle cx="6" cy="18" r="2.500"/><path d="M8 7.500 20 18M8 16.500 20 6"/>
+{%- elif department == "Education" %}<path d="M12 6c-2-1.500-5-2-9-2v14c4 0 7 .5 9 2 2-1.500 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>
+{%- elif department == "IT support" %}<path d="M4 5h16v10H4zM2 19h20"/>
+{%- elif department == "Legal" %}<path d="M12 3v17M7 20h10M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/>
+{%- else %}<path d="M4 5h16v15H4zM4 10h16M9 3v4M15 3v4"/>{% endif -%}
+</svg>
+{% endmacro %}
+
+{% macro status(value) %}<span class="status {{ value }}">{{ value|replace("_", " ")|capitalize }}</span>{% endmacro %}
+
+{% macro when(a) %}
+{%- set start = a.start_time|amman -%}
+<div class="when"><span class="day">{{ start.strftime("%d") }}</span><span class="month">{{ start.strftime("%b") }}</span></div>
+{% endmacro %}
+
+{% macro times(a) %}{{ (a.start_time|amman).strftime("%A, %H:%M") }} to {{ (a.end_time|amman).strftime("%H:%M") }}{% endmacro %}

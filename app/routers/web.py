@@ -46,12 +46,23 @@ from app.services.authorization_service import Appointment as AuthAppointment, U
 from app.services.cancellation_service import check_cancellation_window
 from app.services.lead_time_service import check_lead_time
 from app.services.lifecycle_service import validate_modifiable
-from app.services.listing_service import AppointmentRecord, booking_history, upcoming_appointments, is_provider_profile_viewable
+from app.services.listing_service import (
+    DEPARTMENTS,
+    AppointmentRecord,
+    booking_history,
+    clean_department,
+    is_provider_profile_viewable,
+    upcoming_appointments,
+)
 from app.services.slot_service import AMMAN_TZ, Exception_, WorkingPeriod as WorkingPeriodData, generate_available_slots, is_slot_available
 from app.services.status_service import ALLOWED_TRANSITIONS, Status
 
 router = APIRouter()
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parent.parent / "templates"))
+
+templates.env.globals["departments"] = DEPARTMENTS
+# the DB may return any UTC offset; pages always show Amman time (BR-014)
+templates.env.filters["amman"] = lambda moment: moment.astimezone(AMMAN_TZ)
 
 DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
@@ -99,8 +110,8 @@ def _periods_and_exceptions(db: Session, provider_id: int, target_date: date):
 # --- public: browse + provider profile + slot search (REQ-003/004/005) ---
 
 @router.get("/")
-def index(request: Request, db: Session = Depends(get_db)):
-    return _render(request, db, "index.html", services=list_active_services(db))
+def index(request: Request, db: Session = Depends(get_db), department: str | None = None):
+    return _render(request, db, "index.html", services=list_active_services(db), department=department)
 
 
 @router.get("/provider-profile/{provider_id}")
@@ -127,6 +138,7 @@ def provider_profile(
         request, db, "provider_profile.html",
         provider=provider, services=services, working_periods=working_periods, day_names=DAY_NAMES,
         selected_service_id=service_id, selected_date=for_date, slots=slots,
+        days=[_now().date() + timedelta(days=n) for n in range(14)],
     )
 
 
@@ -141,14 +153,15 @@ def register_form(request: Request, db: Session = Depends(get_db)):
 def register_submit(
     db: Session = Depends(get_db), name: str = Form(...), email: str = Form(...),
     password: str = Form(...), role: str = Form(...), bio: str = Form(""),
+    department: str = Form("Other"),
 ):
     try:
         user = create_user(db, email=email, password=password, name=name, role=role)
     except (EmailAlreadyRegisteredError, WeakPasswordError) as exc:
         return _redirect("/register", error=str(exc))
-    if bio:
-        user.bio = bio
-        db.commit()
+    user.bio = bio or None
+    user.department = clean_department(department)
+    db.commit()
     return _redirect("/login", msg="account created, please log in")
 
 
@@ -227,7 +240,7 @@ def customer_dashboard(request: Request, db: Session = Depends(get_db)):
     by_id = {a.id: a for a in rows}
     history = [by_id[h.id] for h in history]
     service_names = {s.id: s.name for s in db.query(Service).filter(Service.id.in_([a.service_id for a in rows])).all()}
-    return _render(request, db, "customer_dashboard.html", history=history, service_names=service_names)
+    return _render(request, db, "customer_dashboard.html", history=history, service_names=service_names, now=_now())
 
 
 def _own_appointment_or_redirect(db: Session, user: User, appointment_id: int):
@@ -371,6 +384,32 @@ def provider_add_working_hours(
     except (InvalidWorkingPeriodError, OverlappingWorkingPeriodError) as exc:
         return _redirect("/provider/dashboard", error=str(exc))
     return _redirect("/provider/dashboard", msg="working hours added")
+
+
+@router.post("/provider/working-hours/{period_id}/delete")
+def provider_delete_working_hours(period_id: int, request: Request, db: Session = Depends(get_db)):
+    """Bookings already made in this period stay; only new bookings stop."""
+    user = _current_user(request, db)
+    if user is None or user.role != "PROVIDER":
+        return _redirect("/login", error="log in as a provider")
+    deleted = db.query(WorkingPeriod).filter(WorkingPeriod.id == period_id, WorkingPeriod.provider_id == user.id).delete()
+    db.commit()
+    if not deleted:
+        return _redirect("/provider/dashboard", error="not your working hours")
+    return _redirect("/provider/dashboard", msg="working hours removed")
+
+
+@router.post("/provider/profile")
+def provider_update_profile(
+    request: Request, db: Session = Depends(get_db), department: str = Form(...), bio: str = Form(""),
+):
+    user = _current_user(request, db)
+    if user is None or user.role != "PROVIDER":
+        return _redirect("/login", error="log in as a provider")
+    user.department = clean_department(department)
+    user.bio = bio or None
+    db.commit()
+    return _redirect("/provider/dashboard", msg="profile saved")
 
 
 @router.post("/provider/exceptions")

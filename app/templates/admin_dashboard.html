@@ -1,63 +1,78 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
-<h1>Admin Dashboard</h1>
+<h1>Admin</h1>
+<p class="lead">Manage accounts and services, and monitor every appointment.</p>
+<div class="desk">
+<nav class="side" aria-label="Admin sections"><a href="#overview">Overview</a><a href="#accounts">Accounts</a><a href="#services">Services</a><a href="#appointments">Appointments</a></nav>
+<div>
+<section class="sheet" id="overview">
+  <h2>Overview</h2>
+  <dl class="counts">
+    <div><dt>Customers</dt><dd>{{ users|selectattr("role", "equalto", "CUSTOMER")|list|length }}</dd></div>
+    <div><dt>Providers</dt><dd>{{ users|selectattr("role", "equalto", "PROVIDER")|list|length }}</dd></div>
+    <div><dt>Active services</dt><dd>{{ all_services|selectattr("is_active")|list|length }}</dd></div>
+    <div><dt>Deactivated accounts</dt><dd>{{ users|rejectattr("is_active")|list|length }}</dd></div>
+  </dl>
+</section>
 
-<h2>Users (REQ-017 / REQ-018)</h2>
-<table>
-<tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr>
-{% for u in users %}
-<tr>
-  <td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role }}</td><td>{{ u.is_active }}</td>
-  <td>
-    {% if u.is_active %}
-    <form method="post" action="/admin/dashboard/users/{{ u.id }}/deactivate" class="inline"><button type="submit" class="danger">Deactivate</button></form>
-    {% else %}
-    <form method="post" action="/admin/dashboard/users/{{ u.id }}/activate" class="inline"><button type="submit">Activate</button></form>
-    {% endif %}
-  </td>
-</tr>
-{% endfor %}
-</table>
+<section class="sheet" id="accounts">
+  <h2>Accounts <span class="req">REQ-017, REQ-018</span></h2>
+  <input type="search" data-filter="#accounts tbody tr" placeholder="Search by name, email, role or department" aria-label="Search accounts">
+  <div class="scroll"><table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for u in users|sort(attribute="id") %}
+  <tr>
+    <td>{{ u.name }}</td><td>{{ u.email }}</td><td>{{ u.role|capitalize }}{% if u.role == "PROVIDER" %}, {{ u.department }}{% endif %}</td>
+    <td data-active="{{ u.is_active }}"><span class="status {{ 'on' if u.is_active else 'off' }}">{{ "Active" if u.is_active else "Deactivated" }}</span></td>
+    <td>
+      {% if u.id == current_user.id %}<span class="muted">You</span>
+      {% elif u.is_active %}
+      <form method="post" action="/admin/dashboard/users/{{ u.id }}/deactivate" class="actions" data-confirm="Deactivate {{ u.name }}? They will not be able to log in."><button type="submit" class="danger">Deactivate</button></form>
+      {% else %}
+      <form method="post" action="/admin/dashboard/users/{{ u.id }}/activate" class="actions"><button type="submit">Activate</button></form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
 
-<h2>Service Catalog (REQ-019)</h2>
-<table>
-<tr><th>Name</th><th>Provider</th><th>Active</th><th></th></tr>
-{% for s in all_services %}
-<tr>
-  <td>{{ s.name }}</td><td>{{ s.provider_id }}</td><td>{{ s.is_active }}</td>
-  <td>
-    {% if s.is_active %}
-    <form method="post" action="/admin/services/{{ s.id }}/deactivate" class="inline"><button type="submit" class="danger">Deactivate</button></form>
-    {% endif %}
-  </td>
-</tr>
-{% endfor %}
-</table>
+<section class="sheet" id="services">
+  <h2>Services <span class="req">REQ-019</span></h2>
+  <div class="scroll"><table>
+  <thead><tr><th>Service</th><th>Provider</th><th>Department</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for s in all_services|sort(attribute="id") %}
+  <tr>
+    <td>{{ s.name }}</td><td>{{ s.provider.name }}</td><td>{{ s.provider.department }}</td>
+    <td data-active="{{ s.is_active }}"><span class="status {{ 'on' if s.is_active else 'off' }}">{{ "Active" if s.is_active else "Inactive" }}</span></td>
+    <td>{% if s.is_active %}<form method="post" action="/admin/services/{{ s.id }}/deactivate" class="actions" data-confirm="Deactivate {{ s.name }}?"><button type="submit" class="danger">Deactivate</button></form>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="5" class="muted">No services yet.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 
-<h2>Monitor Appointments (REQ-020)</h2>
-<form method="get" action="/admin/dashboard" class="card">
-  <label>Provider ID <input name="provider_id" value="{{ request.query_params.get('provider_id', '') }}"></label>
-  <label>Customer ID <input name="customer_id" value="{{ request.query_params.get('customer_id', '') }}"></label>
-  <label>Status
-    <select name="status">
-      <option value="">any</option>
-      {% for st in ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"] %}
-      <option value="{{ st }}" {% if request.query_params.get('status') == st %}selected{% endif %}>{{ st }}</option>
-      {% endfor %}
-    </select>
-  </label>
-  <button type="submit">Filter</button>
-</form>
-<table>
-<tr><th>Customer</th><th>Provider</th><th>Service</th><th>Start</th><th>Status</th></tr>
-{% for a in appointments %}
-<tr>
-  <td>{{ a.customer_id }}</td><td>{{ a.provider_id }}</td><td>{{ a.service_id }}</td>
-  <td>{{ a.start_time.strftime("%Y-%m-%d %H:%M") }}</td>
-  <td class="status {{ a.status }}">{{ a.status }}</td>
-</tr>
-{% else %}
-<tr><td colspan="5">No appointments match.</td></tr>
-{% endfor %}
-</table>
+<section class="sheet" id="appointments">
+  <h2>Appointments <span class="req">REQ-020</span></h2>
+  {# empty choices are left out of the URL: an empty provider_id is not a valid integer #}
+  <form method="get" action="/admin/dashboard#appointments" class="fields" onsubmit="for (const f of this.elements) f.disabled = !f.value">
+    {% for field, role in [("provider_id", "PROVIDER"), ("customer_id", "CUSTOMER")] %}
+    <label>{{ role|capitalize }} <select name="{{ field }}"><option value="">Any</option>
+      {% for u in users|selectattr("role", "equalto", role)|sort(attribute="name") %}<option value="{{ u.id }}" {% if request.query_params.get(field) == u.id|string %}selected{% endif %}>{{ u.name }}</option>{% endfor %}</select></label>
+    {% endfor %}
+    <label>Status <select name="status"><option value="">Any</option>
+      {% for st in ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"] %}<option value="{{ st }}" {% if request.query_params.get('status') == st %}selected{% endif %}>{{ st|replace("_", " ")|capitalize }}</option>{% endfor %}</select></label>
+    <button type="submit">Filter</button>
+  </form>
+  <div class="scroll"><table>
+  <thead><tr><th>When</th><th>Customer</th><th>Provider</th><th>Service</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for a in appointments|sort(attribute="start_time", reverse=true) %}
+  <tr><td>{{ (a.start_time|amman).strftime("%a, %d %b %Y, %H:%M") }}</td><td>{{ a.customer.name }}</td><td>{{ a.provider.name }}</td><td>{{ a.service.name }}</td><td>{{ m.status(a.status) }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No appointments match.</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+</div></div>
 {% endblock %}

@@ -1,54 +1,74 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
 {% block content %}
-<h1>{{ provider.name }} (REQ-004)</h1>
-<p>{{ provider.bio or "" }}</p>
+{% set moving = request.query_params.get("reschedule", "")|int %}
+{% set extra = "&reschedule=" ~ moving if moving else "" %}
+{% set current = selected_service_id or (services[0].id if services else none) %}
+{% set open_days = working_periods|map(attribute="day_of_week")|list %}
+<div class="id big {{ m.slug(provider.department) }}">{{ m.avatar(provider.name, provider.department) }}
+  <div><h1>{{ provider.name }} <span class="req">REQ-004</span></h1><p>{{ provider.department }}{% if provider.bio %}, {{ provider.bio }}{% endif %}</p></div></div>
+{% if moving %}<div class="alert ok">Choose a new time for your booking. The old time is released when you pick one.</div>{% endif %}
 
-<h2>Working Hours (REQ-013)</h2>
-<table>
-<tr><th>Day</th><th>Start</th><th>End</th></tr>
-{% for p in working_periods %}
-<tr><td>{{ day_names[p.day_of_week] }}</td><td>{{ p.start_time }}</td><td>{{ p.end_time }}</td></tr>
-{% else %}
-<tr><td colspan="3">No working hours defined yet.</td></tr>
-{% endfor %}
-</table>
-
-<h2>Search Available Slots (REQ-005)</h2>
-<form method="get" action="/provider-profile/{{ provider.id }}" class="card">
-  <label>Service
-    <select name="service_id">
-      {% for s in services %}
-      <option value="{{ s.id }}" {% if s.id == selected_service_id %}selected{% endif %}>{{ s.name }} ({{ s.duration_minutes }} min)</option>
+<div class="split">
+  <section class="sheet">
+  {% if services %}
+    <h2>Service</h2>
+    <div class="choice">
+      {% for s in services if not moving or s.id == current %}
+      <a href="?service_id={{ s.id }}{% if selected_date %}&for_date={{ selected_date }}{% endif %}{{ extra }}" {% if s.id == current %}aria-current="true"{% endif %}>{{ s.name }} <small>{{ s.duration_minutes }} min</small></a>
       {% endfor %}
-    </select>
-  </label>
-  <label>Date <input type="date" name="for_date" value="{{ selected_date or '' }}" required></label>
-  <button type="submit">Search</button>
-</form>
+    </div>
 
-{% if slots is not none %}
-<h3>Available slots on {{ selected_date }} (Asia/Amman)</h3>
-<table>
-<tr><th>Start</th><th>End</th><th></th></tr>
-{% for start, end in slots %}
-<tr>
-  <td>{{ start.strftime("%H:%M") }}</td>
-  <td>{{ end.strftime("%H:%M") }}</td>
-  <td>
-    {% if current_user and current_user.role == "CUSTOMER" %}
-    <form method="post" action="/customer/book" class="inline">
-      <input type="hidden" name="service_id" value="{{ selected_service_id }}">
-      <input type="hidden" name="start_time" value="{{ start.isoformat() }}">
-      <button type="submit">Book</button>
-    </form>
+    <h2>Day <span class="req">REQ-005</span></h2>
+    <div class="days">
+      {% for d in days %}
+      <a href="?service_id={{ current }}&for_date={{ d }}{{ extra }}" class="{{ '' if d.weekday() in open_days else 'closed' }}" {% if d == selected_date %}aria-current="date"{% endif %}>{{ d.strftime("%a") }}<b>{{ d.day }}</b>{{ d.strftime("%b") }}</a>
+      {% endfor %}
+    </div>
+    <details {% if selected_date and selected_date not in days %}open{% endif %}><summary>Pick a later date</summary>
+      <form method="get" action="/provider-profile/{{ provider.id }}" class="fields">
+        <input type="hidden" name="service_id" value="{{ current }}">
+        {% if moving %}<input type="hidden" name="reschedule" value="{{ moving }}">{% endif %}
+        <label>Date <input type="date" name="for_date" value="{{ selected_date or '' }}" required></label>
+        <button type="submit" class="quiet">Show times</button>
+      </form>
+    </details>
+
+    <div class="add">
+    {% if slots is none %}
+      <h2>Time</h2><p class="empty">Pick a day to see the free times.</p>
     {% else %}
-    <a href="/login">login as customer to book</a>
+      <h2>Available slots on {{ selected_date.strftime("%A, %d %B %Y") }} <span class="req">REQ-006, Asia/Amman time</span></h2>
+      <div class="slots">
+      {% for start, end in slots %}
+        {% if current_user and current_user.role == "CUSTOMER" %}
+        <form method="post" action="{{ '/customer/appointments/%d/reschedule'|format(moving) if moving else '/customer/book' }}"
+              data-confirm="{{ 'Move your booking to' if moving else 'Book ' ~ (services|selectattr('id', 'equalto', current)|map(attribute='name')|first) ~ ' on' }} {{ start.strftime('%A, %d %B at %H:%M') }} with {{ provider.name }}?">
+          <input type="hidden" name="service_id" value="{{ selected_service_id }}">
+          <input type="hidden" name="start_time" value="{{ start.isoformat() }}">
+          <button type="submit" class="slot"><b>{{ start.strftime("%H:%M") }}</b><span>until {{ end.strftime("%H:%M") }}</span></button>
+        </form>
+        {% else %}
+        <a class="button slot" href="/login"><b>{{ start.strftime("%H:%M") }}</b><span>log in to book</span></a>
+        {% endif %}
+      {% else %}
+        <p class="empty" style="grid-column: 1 / -1">No free times on this day. Try a day with a green border.</p>
+      {% endfor %}
+      </div>
     {% endif %}
-  </td>
-</tr>
-{% else %}
-<tr><td colspan="3">No slots available for that date.</td></tr>
-{% endfor %}
-</table>
-{% endif %}
+    </div>
+  {% else %}
+    <p class="empty">This provider has no active services right now.</p>
+  {% endif %}
+  </section>
+
+  <aside class="sheet">
+    <h2>Working hours <span class="req">REQ-013</span></h2>
+    {% if working_periods %}
+    <div class="week">
+      {% for p in working_periods %}<div><span>{{ day_names[p.day_of_week] }}</span><span>{{ p.start_time.strftime("%H:%M") }} to {{ p.end_time.strftime("%H:%M") }}</span></div>{% endfor %}
+    </div>
+    {% else %}<p class="empty">No working hours defined yet.</p>{% endif %}
+  </aside>
+</div>
 {% endblock %}

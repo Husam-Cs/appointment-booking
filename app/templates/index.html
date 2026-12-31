@@ -1,17 +1,42 @@
 {% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% set open_services = services|selectattr("provider.is_active")|list %}
+{% block cover %}
+<section class="cover"><div class="wrap">
+  <h1>Book time with the right person</h1>
+  <p>Choose a department, pick a provider, then take a free time.</p>
+  <input type="search" data-filter=".person" placeholder="Search by name or service" aria-label="Search by name or service">
+  <nav class="tabs" aria-label="Departments">
+    <a href="/" {% if not department %}aria-current="page"{% endif %}>All</a>
+    {% for d in departments if open_services|selectattr("provider.department", "equalto", d)|list %}
+    <a href="/?department={{ d|urlencode }}" class="{{ m.slug(d) }}" {% if department == d %}aria-current="page"{% endif %}>{{ m.icon(d) }}{{ d }}</a>
+    {% endfor %}
+  </nav>
+</div></section>
+{% endblock %}
 {% block content %}
-<h1>Active Services (REQ-003)</h1>
-<table>
-<tr><th>Service</th><th>Duration</th><th>Description</th><th>Provider</th></tr>
-{% for s in services %}
-<tr>
-  <td>{{ s.name }}</td>
-  <td>{{ s.duration_minutes }} min</td>
-  <td>{{ s.description or "" }}</td>
-  <td><a href="/provider-profile/{{ s.provider_id }}">view profile &amp; book</a></td>
-</tr>
-{% else %}
-<tr><td colspan="4">No active services yet.</td></tr>
+{% set ns = namespace(any=false) %}
+<div class="{{ '' if department else 'all' }}">
+{% for d in departments if not department or department == d %}
+{% set mine = open_services|selectattr("provider.department", "equalto", d)|list %}
+{% if mine %}{% set ns.any = true %}
+<section class="dept {{ m.slug(d) }} span-{{ [mine|groupby('provider_id')|length, 3]|min }}">
+  <h2>{{ m.icon(d) }}{{ d }}</h2>
+  <div class="people">
+  {% for group in mine|groupby("provider_id") %}
+    {% set p = group.list[0].provider %}
+    <article class="person">
+      <div class="id">{{ m.avatar(p.name, d) }}<div><h3>{{ p.name }}</h3><p>{{ p.bio or d }}</p></div></div>
+      {% for s in group.list %}
+      <div class="offer"><span>{{ s.name }}<small>{{ s.duration_minutes }} min</small></span>
+        <a class="button quiet" href="/provider-profile/{{ p.id }}?service_id={{ s.id }}" aria-label="Book {{ s.name }} with {{ p.name }}">Book</a></div>
+      {% endfor %}
+    </article>
+  {% endfor %}
+  </div>
+</section>
+{% endif %}
 {% endfor %}
-</table>
+</div>
+<p id="no-match" class="empty" {% if ns.any %}hidden{% endif %}>{% if ns.any %}No provider or service matches your search.{% else %}No services here yet. Providers can <a href="/register">register</a> and add one.{% endif %}</p>
 {% endblock %}

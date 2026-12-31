@@ -36,13 +36,14 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 | `DEMO_CUSTOMER_PASSWORD` | yes, to run `seed.py` | password for the seeded demo customer account |
 | `DEMO_ADMIN_PASSWORD` | yes, to run `seed.py` | password for the seeded demo admin account |
 
-## 5. Seed demo accounts (optional)
+## 5. Seed demo accounts and sample providers
 
 ```bash
 DEMO_CUSTOMER_PASSWORD=... DEMO_ADMIN_PASSWORD=... python3 seed.py
 ```
 
-Idempotent: re-running it reports "already exists, skipping" instead of failing.
+Also adds sample providers in seven departments (they log in with the demo customer password)
+and upgrades databases created before departments existed. Idempotent: re-running it reports "already exists, skipping" instead of failing.
 
 ## 6. Run the app
 

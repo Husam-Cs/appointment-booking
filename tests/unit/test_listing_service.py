@@ -1,10 +1,13 @@
 """EP tests for REQ-003/004/010/015."""
 from datetime import datetime
 
+import pytest
+
 from app.services.listing_service import (
     AppointmentRecord,
     ServiceListing,
     booking_history,
+    clean_department,
     is_provider_profile_viewable,
     list_active_services,
     upcoming_appointments,
@@ -62,3 +65,8 @@ def test_ep_upcoming_appointments_filters_future_active_for_that_provider():
     ]
     result = upcoming_appointments(appts, provider_id=5, now=NOW)
     assert [a.id for a in result] == [1]
+
+
+@pytest.mark.parametrize("name, expected", [("Dental", "Dental"), ("dental", "Other"), ("", "Other")])
+def test_clean_department(name, expected):
+    assert clean_department(name) == expected

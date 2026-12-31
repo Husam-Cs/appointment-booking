@@ -1,17 +1,31 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>Register (REQ-001 / REQ-011)</h1>
-<form method="post" action="/register" class="card">
-  <label>Name <input name="name" required></label>
-  <label>Email <input name="email" type="email" required></label>
-  <label>Password <input name="password" type="password" required></label>
-  <label>Role
-    <select name="role">
-      <option value="CUSTOMER">Customer</option>
-      <option value="PROVIDER">Provider</option>
-    </select>
-  </label>
-  <label>Bio (providers only, optional) <input name="bio"></label>
-  <button type="submit">Create account</button>
-</form>
+<section class="sheet narrow">
+  <h1>Register <span class="req">REQ-001, REQ-011</span></h1>
+  <p class="lead">Customers book appointments. Providers offer them.</p>
+  <form method="post" action="/register" class="stack">
+    <label>I am a
+      <select name="role" onchange="document.getElementById('provider-only').hidden = this.value !== 'PROVIDER'">
+        <option value="CUSTOMER">Customer</option>
+        <option value="PROVIDER">Service provider</option>
+      </select>
+    </label>
+    <label>Name <input name="name" autocomplete="name" required></label>
+    <label>Email <input name="email" type="email" autocomplete="email" required></label>
+    <label>Password <input name="password" type="password" autocomplete="new-password" required>
+      <span class="hint">At least 8 characters, with a letter and a digit</span></label>
+    <div id="provider-only" class="stack">
+      <label>Department
+        <select name="department">{% for d in departments %}<option {% if d == "Other" %}selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+      </label>
+      <label>About you <span class="hint">(optional, shown to customers)</span> <input name="bio"></label>
+    </div>
+    <button type="submit">Create account</button>
+  </form>
+  <p class="muted">Already registered? <a href="/login">Log in</a></p>
+</section>
+<script>
+  // browsers can restore the old choice after "back", so read it instead of assuming Customer
+  document.getElementById("provider-only").hidden = document.querySelector("[name=role]").value !== "PROVIDER";
+</script>
 {% endblock %}

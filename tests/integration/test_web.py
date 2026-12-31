@@ -246,3 +246,33 @@ def test_web_guard_clauses_and_error_redirects(db_session):
     assert "error=" in str(r.url)
     r = admin.post("/admin/dashboard/users/999999/deactivate")
     assert "error=" in str(r.url)
+
+
+def test_provider_department_profile_and_hours_removal(db_session):
+    """REQ-003/011/013: departments group the catalog; providers edit their profile and hours."""
+    provider = TestClient(app)
+    provider.post("/register", data={
+        "name": "Dana", "email": "dana@test.com", "password": "Passw0rd1", "role": "PROVIDER", "department": "Dental",
+    })
+    assert provider.post("/provider/profile", data={"department": "Legal"}).url.path == "/login"
+    assert provider.post("/provider/working-hours/1/delete").url.path == "/login"
+    provider.post("/login", data={"email": "dana@test.com", "password": "Passw0rd1"})
+    provider.post("/provider/services", data={"name": "Cleaning", "duration_minutes": 30})
+
+    guest = TestClient(app)
+    assert "Cleaning" in guest.get("/?department=Dental").text
+    assert "Cleaning" not in guest.get("/?department=Legal").text
+
+    provider.post("/provider/profile", data={"department": "Legal", "bio": "Property law"})
+    assert "Property law" in guest.get("/?department=Legal").text
+    provider.post("/provider/profile", data={"department": "<unknown>"})
+    assert "Cleaning" in guest.get("/?department=Other").text
+
+    provider.post("/provider/working-hours", data={"day_of_week": 0, "start_time": "09:00", "end_time": "12:00"})
+    period_id = re.search(r"/provider/working-hours/(\d+)/delete", provider.get("/provider/dashboard").text).group(1)
+    other = TestClient(app)
+    other.post("/register", data={"name": "Eve", "email": "eve@test.com", "password": "Passw0rd1", "role": "PROVIDER"})
+    other.post("/login", data={"email": "eve@test.com", "password": "Passw0rd1"})
+    assert "not your working hours" in other.post(f"/provider/working-hours/{period_id}/delete").text
+    assert "working hours removed" in provider.post(f"/provider/working-hours/{period_id}/delete").text
+    assert "/delete" not in provider.get("/provider/dashboard").text

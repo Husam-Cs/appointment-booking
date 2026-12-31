@@ -17,7 +17,7 @@ from sqlalchemy import (
     Time,
     text,
 )
-from sqlalchemy.orm import declarative_base
+from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.schema import Computed
 from sqlalchemy.dialects.postgresql import ExcludeConstraint, TSTZRANGE
 
@@ -35,6 +35,7 @@ class User(Base):
     name = Column(String, nullable=False)
     is_active = Column(Boolean, nullable=False, default=True)  # BR-010
     bio = Column(String, nullable=True)  # provider profile (REQ-004/011)
+    department = Column(String, nullable=False, default="Other", server_default="Other")  # groups the catalog (REQ-003)
 
 
 class Service(Base):
@@ -46,6 +47,8 @@ class Service(Base):
     is_active = Column(Boolean, nullable=False, default=True)
     duration_minutes = Column(Integer, nullable=False)  # REQ-012
     description = Column(String, nullable=True)  # REQ-012
+
+    provider = relationship("User")
 
 
 class WorkingPeriod(Base):
@@ -83,6 +86,10 @@ class Appointment(Base):
         TSTZRANGE,
         Computed("tstzrange(start_time, end_time, '[)')", persisted=True),
     )
+
+    customer = relationship("User", foreign_keys=[customer_id])
+    provider = relationship("User", foreign_keys=[provider_id])
+    service = relationship("Service")
 
     __table_args__ = (
         ExcludeConstraint(
