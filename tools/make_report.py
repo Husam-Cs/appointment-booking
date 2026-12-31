@@ -93,7 +93,7 @@ def build(actual, cov, passed):
         "<p class=kicker>Jordan University of Science and Technology - SE 430 Software Testing (Fall 2026-2027)</p>",
         "<h1>Appointment Booking System: Requirements, Black-Box and White-Box Testing Report</h1>",
         "<p>Student: Husam Ahmad Alzou'bi, ID 158032</p>",
-        "<p>Instructor: Dr. Raed Shatnawi. GitHub: Husam-Cs/appointment-booking</p>",
+        "<p>Instructor: Dr. Raed Shatnawi. GitHub: <a href='https://github.com/Husam-Cs/appointment-booking'>https://github.com/Husam-Cs/appointment-booking</a></p>",
         "<p>Stack: Python, FastAPI, SQLAlchemy, PostgreSQL 16 (btree_gist exclusion constraint), Jinja2, JWT, Pytest, pytest-cov.</p>",
         "<h2>1. Results</h2>",
         table(["Metric", "Value"], [

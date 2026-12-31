@@ -353,5 +353,5 @@ app/services/slot_service.py                    55      0     10      0   100%
 app/services/status_service.py                  12      0      2      0   100%
 ----------------------------------------------------------------------------------------
 TOTAL                                         1016     23    184     10    97%
-Coverage JSON written to file /tmp/tmp77l42dyv/cov.json
-============================= 307 passed in 21.40s =============================
+Coverage JSON written to file /tmp/tmpy582_h1f/cov.json
+============================= 307 passed in 28.24s =============================
